@@ -1,0 +1,41 @@
+name: Build VelvetSpectre VST3 (Windows)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure (CMake)
+        run: cmake -B build -A x64
+
+      - name: Build (Release)
+        run: cmake --build build --config Release --parallel
+
+      - name: Package VST3 into .zip
+        shell: pwsh
+        run: |
+          $artefacts = "build/VelvetSpectre_artefacts/Release/VST3"
+          if (-not (Test-Path $artefacts)) { throw "No existe la carpeta $artefacts" }
+
+          $vst3 = Get-ChildItem -Path $artefacts -Filter *.vst3 | Select-Object -First 1
+          if (-not $vst3) { throw "No se encontró ningún .vst3 en $artefacts" }
+
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item -Path $vst3.FullName -Destination dist -Recurse -Force
+          Compress-Archive -Path "dist/*" -DestinationPath "VelvetSpectre-VST3-Windows.zip" -Force
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VelvetSpectre-VST3-Windows
+          path: VelvetSpectre-VST3-Windows.zip
+          if-no-files-found: error
